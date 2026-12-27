@@ -1,0 +1,53 @@
+name: build-terminus-13pm
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout Terminus PR 18
+        uses: actions/checkout@v4
+        with:
+          repository: da-vinci-noob/Terminus
+          ref: f04c8013f36b957437a9245227ecb44ddce68e4e
+
+      - name: Check Xcode and SDK
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
+
+      - name: Build unsigned arm64e Terminus
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Terminus.xcodeproj \
+            -target Terminus \
+            -configuration Release \
+            -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$RUNNER_TEMP/out" \
+            ARCHS=arm64e \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          ls -la "$RUNNER_TEMP/out"
+          mkdir -p "$RUNNER_TEMP/pkg/Payload"
+          cp -R "$RUNNER_TEMP/out/Terminus.app" "$RUNNER_TEMP/pkg/Payload/"
+          cd "$RUNNER_TEMP/pkg"
+          zip -qry "$GITHUB_WORKSPACE/Terminus-13pm-unsigned.ipa" Payload
+          ls -lh "$GITHUB_WORKSPACE/Terminus-13pm-unsigned.ipa"
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: Terminus-13pm-unsigned-ipa
+          path: Terminus-13pm-unsigned.ipa
